@@ -11,7 +11,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
  * 2 宣言を出す utility として再定義している（stroke 系アイコンへの着色ブリッジ）。
  * このテストは preset の CSS 出力を実ビルドし、以下を担保する：
  * - fill-* のあらゆる形（プレーン / variant / 任意値 / opacity modifier）で 2 宣言が併出力されること
- * - .zen-stroke-icon / .zen-stroke-accent ルールが出力されること
+ * - .zen-stroke-icon ルール（色の指定が無いときは黒）と、図形ごとの fill: none !important / stroke 変数参照のルールが出力されること
  * - safelist によりコンテンツ未使用でも fill-* と stroke-width 上書きが出力されること
  */
 
@@ -79,15 +79,32 @@ describe('fill-* ブリッジ（CSS 出力）', () => {
     expect(rule).toContain('--zen-icon-stroke: none');
   });
 
-  it('.zen-stroke-icon ルールが出力されること（safelist 経由）', () => {
+  it('.zen-stroke-icon ルールが出力され、色の指定が無いときは黒になること（safelist 経由）', () => {
     const rule = ruleOf(css, '.zen-stroke-icon');
-    expect(rule).toContain('stroke: var(--zen-icon-stroke, currentColor)');
+    expect(rule).toContain('stroke: var(--zen-icon-stroke, black)');
   });
 
-  it('.zen-stroke-icon .zen-stroke-accent ルールが fill: none と stroke 変数参照を持つこと', () => {
-    const rule = ruleOf(css, '.zen-stroke-icon .zen-stroke-accent');
-    expect(rule).toContain('fill: none');
-    expect(rule).toContain('stroke: var(--zen-icon-stroke, currentColor)');
+  it('.zen-stroke-icon の図形ごとのルールが fill: none !important と stroke 変数参照を持つこと', () => {
+    const selector = [
+      '.zen-stroke-icon path',
+      '.zen-stroke-icon circle',
+      '.zen-stroke-icon rect',
+      '.zen-stroke-icon line',
+      '.zen-stroke-icon polyline',
+      '.zen-stroke-icon polygon',
+      '.zen-stroke-icon ellipse',
+    ].join(', ');
+    const rule = ruleOf(css, selector);
+    expect(rule).toContain('fill: none !important');
+    expect(rule).toContain('stroke: var(--zen-icon-stroke, black)');
+  });
+
+  it('stroke 系アイコンのルールに currentColor へのフォールバックが残っていないこと', () => {
+    const strokeIconRules = css.match(/[^{}]*\.zen-stroke-icon[^{}]*\{[^}]*\}/g) ?? [];
+    expect(strokeIconRules.length).toBeGreaterThan(0);
+    for (const rule of strokeIconRules) {
+      expect(rule).not.toContain('currentColor');
+    }
   });
 
   it('サイズ別 stroke-width 上書きが出力されること（safelist 経由）', () => {

@@ -168,7 +168,8 @@ lucide 由来の stroke（線画）系アイコンは viewBox 24 基準で一様
 
 - 基本スタイル: `inline-block shrink-0`
 - カラー: `color`プロパティに応じた色が適用
-- カラー未指定時: SVGのデフォルトfill（黒）が適用される。親要素に`fill-*`クラスがある場合はその色を継承する
+- カラー未指定時: SVGのデフォルトfill（黒）が適用される。親要素に`fill-*`クラスがある場合はその色を継承する。stroke 系・fill 系のどちらのアイコンも同じ（stroke 系は線が黒になる）
+- 文字色（`text-*`）には追随しない。文字色に合わせたい場合は `className="fill-current"` を指定する（stroke 系・fill 系のどちらも文字色になる）
 
 #### 無効状態（`isDisabled: true`）
 
@@ -440,7 +441,7 @@ const MicIcon = ({ isActive }: { isActive: boolean }) => (
 
 すべてのアイコンは`@zenkigen-inc/component-icons`パッケージから提供されます。内部は 2 系統のハイブリッド構成です：
 
-- **stroke（線画）系**: [lucide](https://lucide.dev) 由来のアイコン（ISC License。パッケージ同梱の `LICENSE-lucide` 参照）。root に `zen-stroke-icon` クラスを持ち、`stroke="currentColor"` で描画されます
+- **stroke（線画）系**: [lucide](https://lucide.dev) 由来のアイコン（ISC License。パッケージ同梱の `LICENSE-lucide` 参照）。root に `zen-stroke-icon` クラスを持ち、線（stroke）で描画されます。線の色は fill 系と同じく `fill-*` で決まり、指定が無ければ黒です（文字色には追随しません）。図形は塗られません（`fill: none !important`）
 - **fill（塗り）系**: 自前 SVG のアイコン（ブランド・ドメイン固有アイコンなど）。従来どおり CSS の fill 継承で着色されます
 
 どちらの系統も `fill-*` ユーティリティで着色できます。`@zenkigen-inc/component-config` が `fill-*` を「`fill` + `--zen-icon-stroke` CSS 変数」の併出力として定義しており、stroke 系はこの変数を `stroke` として参照するためです（`color` prop / `className` 直渡し / 親要素への付与 / variant のいずれの経路でも同じ色が届きます）。利用可能なアイコン名は以下で確認できます：
@@ -465,7 +466,7 @@ console.log(availableIcons);
 
 1. **アイコン名の型安全性**: `name`プロパティは`IconName`型で型付けされており、存在しないアイコン名を指定するとTypeScriptエラーになります
 2. **色の優先順位**: `isDisabled`が`true`の場合、`color`プロパティは無視され、常に`fill-disabled01`が適用されます
-3. **カラー未指定時**: `color`プロパティを指定しない場合、SVGのデフォルトfill（黒）が適用されます。ただし、親要素に`fill-*`クラスが設定されている場合はその色を継承します
+3. **カラー未指定時**: `color`プロパティを指定しない場合、SVGのデフォルトfill（黒）が適用されます。ただし、親要素に`fill-*`クラスが設定されている場合はその色を継承します。stroke 系のアイコンも同じで、文字色（`text-*`）には追随しません。文字色に合わせたい場合は `className="fill-current"` を指定してください
 4. **サイズのカスタマイズ**: `className`で`w-*`や`h-*`クラスを指定した場合、`size`プロパティによるサイズ指定は上書きされます
 5. **fillプロパティ**: Tailwindの`fill-*`クラスを`className`で指定することで、`color`プロパティとは独立した色指定が可能です
 6. **アイコンの追加**: 新しいアイコンを追加する場合は、`@zenkigen-inc/component-icons`パッケージにSVGファイルを追加し、コード生成を実行する必要があります
@@ -473,6 +474,8 @@ console.log(availableIcons);
 8. **accentColorと無効状態**: `isDisabled={true}`の場合、`accentColor`プロパティは無視され、アクセントカラーは適用されません
 9. **accentColorの型安全性**: `accentColor`は`ColorToken`型で型付けされており、デザインシステムで定義された色トークンのみ指定可能です
 10. **動的クラス名生成**: `accentColor`は`fill-${accentColor}`の形式でクラス名が生成されるため、Tailwindのセーフリスト設定が必要な場合があります
+11. **独自の状態で色を変える場合**: ホバー時など、props で表せない状態でアイコンの色を変えるときは、親要素に `fill-*`（`hover:fill-*` なども可）を付けてください。`[&_svg]:fill-*` のように `Icon` の中の `svg` / `path` に外から当てる書き方も同じ色になりますが、`Icon` の内部構造に依存するため推奨しません
+12. **stroke 系アイコンの着色の制限**: stroke 系アイコンの色は `fill-*` ユーティリティが出す CSS 変数（`--zen-icon-stroke`）で届けています。Tailwind の `fill-*` を使わずに、生の CSS（`fill: red` など）、`style={{ fill }}`、任意プロパティ（`[fill:red]`）で親に色を付けた場合、fill 系アイコンにはその色が付きますが、stroke 系アイコンは黒になります。色は `fill-*` ユーティリティで指定してください
 
 ## スタイルのカスタマイズ
 
