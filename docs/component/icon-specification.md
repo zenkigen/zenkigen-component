@@ -444,7 +444,7 @@ const MicIcon = ({ isActive }: { isActive: boolean }) => (
 - **stroke（線画）系**: [lucide](https://lucide.dev) 由来のアイコン（ISC License。パッケージ同梱の `LICENSE-lucide` 参照）。root に `zen-stroke-icon` クラスを持ち、線（stroke）で描画されます。線の色は fill 系と同じく `fill-*` で決まり、指定が無ければ黒です（文字色には追随しません）。図形は塗られません（`fill: none !important`）
 - **fill（塗り）系**: 自前 SVG のアイコン（ブランド・ドメイン固有アイコンなど）。従来どおり CSS の fill 継承で着色されます
 
-どちらの系統も `fill-*` ユーティリティで着色できます。`@zenkigen-inc/component-config` が `fill-*` を「`fill` + `--zen-icon-stroke` CSS 変数」の併出力として定義しており、stroke 系はこの変数を `stroke` として参照するためです（`color` prop / `className` 直渡し / 親要素への付与 / variant のいずれの経路でも同じ色が届きます）。利用可能なアイコン名は以下で確認できます：
+どちらの系統も `fill-*` ユーティリティで着色できます。`@zenkigen-inc/component-config` が、同じ `fill-*` のクラスに `fill` と同じ値の `--zen-icon-stroke` CSS 変数を出す規則を追加しており（Tailwind v4 の `fill-*` はそのまま残し、`@utility fill-*` で変数だけを足す）、stroke 系はこの変数を `stroke` として参照するためです（`color` prop / `className` 直渡し / 親要素への付与 / variant のいずれの経路でも同じ色が届きます）。利用可能なアイコン名は以下で確認できます：
 
 ```typescript
 import { iconElements } from '@zenkigen-inc/component-icons';
@@ -476,6 +476,7 @@ console.log(availableIcons);
 10. **動的クラス名生成**: `accentColor`は`fill-${accentColor}`の形式でクラス名が生成されるため、Tailwindのセーフリスト設定が必要な場合があります
 11. **独自の状態で色を変える場合**: ホバー時など、props で表せない状態でアイコンの色を変えるときは、親要素に `fill-*`（`hover:fill-*` なども可）を付けてください。`[&_svg]:fill-*` のように `Icon` の中の `svg` / `path` に外から当てる書き方も同じ色になりますが、`Icon` の内部構造に依存するため推奨しません
 12. **stroke 系アイコンの着色の制限**: stroke 系アイコンの色は `fill-*` ユーティリティが出す CSS 変数（`--zen-icon-stroke`）で届けています。Tailwind の `fill-*` を使わずに、生の CSS（`fill: red` など）、`style={{ fill }}`、任意プロパティ（`[fill:red]`）で親に色を付けた場合、fill 系アイコンにはその色が付きますが、stroke 系アイコンは黒になります。色は `fill-*` ユーティリティで指定してください
+13. **同じ要素に複数の `fill-*` を付ける場合の制限**: 同じ要素に、透明度付きの `fill-*`（`fill-supportError/50` など）と別の `fill-*` が同時に付くと、stroke 系アイコンでは塗り（`fill`）と線（`--zen-icon-stroke`）で勝つクラスがずれることがあります（例: `<Icon color="icon01" className="fill-supportError/50" />`）。`--zen-icon-stroke` を出す追加の規則では、宣言の多い透明度付きのクラスが前に並ぶためです。1 つの要素に `fill-*` が 1 つだけなら、透明度付きでもずれません。なお、同じ要素に複数の `fill-*` を付けたときにどれが勝つかは、クラスを書いた順ではなく CSS の並び順で決まるため、もともと避けるべき書き方です
 
 ## スタイルのカスタマイズ
 

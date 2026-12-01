@@ -156,6 +156,38 @@ const typographyUtilities = Object.values(typography)
 // 利用側ソースには現れないため、dist スキャンでは検出されない。配布 CSS 側で安全網を張る。
 const fillInline = `@source inline("fill-{${colorNames.join(',')}}");`;
 
+// ---- stroke 系アイコン（lucide 由来）の着色ブリッジ ----
+// v1 は tailwind-config.ts で core の fill を無効にし、fill-* を「fill + --zen-icon-stroke」の 1 規則で作り直している。
+// v4 の @utility fill-* は core の fill-* を置き換えず、同じ候補に別の規則として追加される。
+// そのため fill は core に任せ、ここでは --zen-icon-stroke だけを core の fill と同じ値で出す。
+// - fill を追加の規則に入れない: 入れると core と同じグループで宣言の多い方が先に並び、追加の規則が core より前に来て、
+//   同じ要素に複数の fill-* が付いたときに fill と線の色で勝つクラスがずれる。変数だけなら追加の規則は core の後ろに並ぶ
+// - 任意値は core と同じく何でも受け付ける（fill-[#hex]・fill-[var(--x)] など）
+// - 透明度の行は modifier があるときだけ出る。後ろに置いて色の行を上書きさせる
+// - fill-current は core が currentcolor を出すため、関数型ではなく静的な utility で同じ値にする
+// 制限: 同じ要素に透明度付きの fill-*（fill-x/50 など）と別の fill-* が付くと、追加の規則では宣言の多い透明度付きが前に並ぶため、
+//   fill と線の色で勝つクラスがずれることがある（利用は 0 件のため対応しない。仕様書に記載）
+// zen-stroke-icon は component-icons の生成物にあり、component-ui/styles.css の @source（component-ui の dist）では
+// 検出されないため @source inline で必ず出す。
+const strokeIconBridge = `@utility fill-* {
+  --zen-icon-stroke: --value(--color-*, [*], 'none');
+  --zen-icon-stroke: --alpha(--value(--color-*, [*]) / --modifier([percentage], integer)%);
+}
+
+@utility fill-current {
+  --zen-icon-stroke: currentcolor;
+}
+
+@utility zen-stroke-icon {
+  stroke: var(--zen-icon-stroke, black);
+  & path, & circle, & rect, & line, & polyline, & polygon, & ellipse {
+    fill: none !important;
+    stroke: var(--zen-icon-stroke, black);
+  }
+}
+
+@source inline("zen-stroke-icon");`;
+
 // ---- theme.css ----
 const themeCss = `@theme {
   --font-sans: Arial, 'Noto Sans JP', sans-serif;
@@ -186,6 +218,8 @@ const utilitiesCss = `${zUtilities}
 ${typographyUtilities}
 
 ${fillInline}
+
+${strokeIconBridge}
 `;
 
 // ---- index.css（エントリ）----

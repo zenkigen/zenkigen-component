@@ -1,117 +1,158 @@
-import tailwindConfig from '@zenkigen-inc/component-config';
+import path from 'node:path';
+
+import tailwindcss from '@tailwindcss/postcss';
+import type { Root, Rule } from 'postcss';
 import postcss from 'postcss';
-import type { Config } from 'tailwindcss';
-import tailwindcss from 'tailwindcss';
 import { beforeAll, describe, expect, it } from 'vitest';
 
 /**
- * fill-* ブリッジ（CSS 変数併出力）の回帰テスト
+ * fill-* ブリッジ（CSS 変数）の回帰テスト（Tailwind v4）
  *
- * component-config は core の fill plugin を無効化し、fill-* を「fill + --zen-icon-stroke」の
- * 2 宣言を出す utility として再定義している（stroke 系アイコンへの着色ブリッジ）。
- * このテストは preset の CSS 出力を実ビルドし、以下を担保する：
- * - fill-* のあらゆる形（プレーン / variant / 任意値 / opacity modifier）で 2 宣言が併出力されること
- * - .zen-stroke-icon ルール（色の指定が無いときは黒）と、図形ごとの fill: none !important / stroke 変数参照のルールが出力されること
- * - safelist によりコンテンツ未使用でも fill-* と stroke-width 上書きが出力されること
+ * component-config の generate-styles.mts は、Tailwind v4 の core の fill-* を残したまま、
+ * 同じ候補に --zen-icon-stroke だけを出す @utility fill-* を追加している（stroke 系アイコンへの着色ブリッジ）。
+ * このテストは利用側と同じ入口（component-ui/styles.css）から CSS を実ビルドし、以下を担保する：
+ * - fill-* の各形（プレーン / variant / 任意値 / opacity modifier / current / none）で、
+ *   core の fill と同じ値の --zen-icon-stroke が出ること
+ * - 追加の規則（--zen-icon-stroke）が core の fill の規則より後ろに並ぶこと（並び順が変わると、
+ *   同じ要素に複数の fill-* が付いたときに fill と線の色で勝つクラスがずれる範囲が広がるため）
+ * - .zen-stroke-icon ルール（色の指定が無いときは黒）と、図形ごとの fill: none !important / stroke 変数参照が出ること
+ * - サイズ別 stroke-width の上書きが component-ui の dist の scan から出ること
+ *
+ * 前提: component-config と component-ui がビルド済みであること（CI は build:all の後に test を実行する）
  */
 
-// variant・任意値・modifier は safelist では展開されないため raw コンテンツで与える。
-// プレーンな fill-* と zen-stroke-icon / stroke-width 上書きは safelist 経由の出力を検証する
-const RAW_CONTENT =
-  '<div class="hover:fill-icon01 group-hover:fill-supportError fill-[#12ab34] fill-red-red50/50"></div>';
+const componentUiDir = path.resolve(import.meta.dirname, '../..');
 
-const buildCss = async (): Promise<string> => {
-  const result = await postcss([
-    tailwindcss({
-      presets: [tailwindConfig as unknown as Config],
-      content: [{ raw: RAW_CONTENT }],
-    } as Config),
-  ]).process('@tailwind utilities;', { from: 'fill-bridge.virtual.css' });
+// 利用側のソースに現れる形を @source inline で与える（variant・任意値・modifier は配布 CSS の安全網では生成されない）
+const CANDIDATES = [
+  'hover:fill-icon01',
+  'group-hover:fill-supportError',
+  'fill-[#12ab34]',
+  'fill-[var(--brand)]',
+  'fill-red-red50/50',
+  'fill-current',
+  'fill-none',
+].join(' ');
 
-  return result.css;
+const buildCss = async (): Promise<Root> => {
+  const input = [
+    // 自動検出は使わず、styles.css の @source（component-ui の dist）と下の inline だけを対象にする
+    '@import "tailwindcss" source(none);',
+    '@import "../../styles.css";',
+    `@source inline("${CANDIDATES}");`,
+  ].join('\n');
+  const result = await postcss([tailwindcss({ base: componentUiDir })]).process(input, {
+    from: path.join(componentUiDir, 'src/icon/fill-bridge.virtual.css'),
+  });
+
+  return result.root;
 };
 
-/** CSS 文字列から指定セレクタのルール本体（宣言部）を取り出す */
-const ruleOf = (css: string, selector: string): string => {
-  const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const match = css.match(new RegExp(`${escaped}\\s*\\{([^}]*)\\}`));
+let root: Root;
+/** 入れ子の内側ではない規則（@layer の直下など）を出力順に並べたもの */
+const topRules: Rule[] = [];
 
-  return match?.[1] ?? '';
+/** エスケープを外したセレクタが `.${className}` と一致する規則 */
+const rulesFor = (className: string): Rule[] =>
+  topRules.filter((rule) => rule.selector.replace(/\\/g, '') === `.${className}`);
+
+/** そのクラスの規則（入れ子を含む）に出る、指定したプロパティの値をすべて集める */
+const valuesOf = (className: string, prop: string): string[] => {
+  const values: string[] = [];
+  for (const rule of rulesFor(className)) {
+    rule.walkDecls(prop, (decl) => {
+      values.push(decl.value);
+    });
+  }
+
+  return values;
 };
-
-let css = '';
 
 beforeAll(async () => {
-  css = await buildCss();
+  root = await buildCss();
+  root.walkRules((rule) => {
+    if (rule.parent?.type !== 'rule') {
+      topRules.push(rule);
+    }
+  });
 }, 60_000);
 
 describe('fill-* ブリッジ（CSS 出力）', () => {
-  it('プレーンな fill-* に fill と --zen-icon-stroke が併出力されること（safelist 経由）', () => {
-    const rule = ruleOf(css, '.fill-icon01');
-    expect(rule).toContain('fill: #5c6366');
-    expect(rule).toContain('--zen-icon-stroke: #5c6366');
+  it.each([
+    ['プレーン（配布 CSS の安全網）', 'fill-icon01', 'var(--color-icon01)'],
+    ['hover variant', 'hover:fill-icon01', 'var(--color-icon01)'],
+    ['group-hover variant', 'group-hover:fill-supportError', 'var(--color-supportError)'],
+    ['任意値（色）', 'fill-[#12ab34]', '#12ab34'],
+    ['任意値（CSS 変数）', 'fill-[var(--brand)]', 'var(--brand)'],
+    ['current', 'fill-current', 'currentcolor'],
+    ['none', 'fill-none', 'none'],
+  ])('%s: %s で core の fill と同じ値の --zen-icon-stroke が出ること', (_label, className, expected) => {
+    expect(valuesOf(className, 'fill')).toContain(expected);
+    expect(valuesOf(className, '--zen-icon-stroke')).toContain(expected);
   });
 
-  it('variant 付き fill-* にも併出力されること', () => {
-    const hoverRule = ruleOf(css, '.hover\\:fill-icon01:hover');
-    expect(hoverRule).toContain('--zen-icon-stroke: #5c6366');
-
-    const groupHoverRule = ruleOf(css, '.group:hover .group-hover\\:fill-supportError');
-    expect(groupHoverRule).toContain('fill: #c6244d');
-    expect(groupHoverRule).toContain('--zen-icon-stroke: #c6244d');
-  });
-
-  it('任意値の fill-[...] にも併出力されること', () => {
-    const rule = ruleOf(css, '.fill-\\[\\#12ab34\\]');
-    expect(rule).toContain('fill: #12ab34');
-    expect(rule).toContain('--zen-icon-stroke: #12ab34');
-  });
-
-  it('opacity modifier 付き fill-*/N にも併出力されること', () => {
-    const rule = ruleOf(css, '.fill-red-red50\\/50');
-    expect(rule).toContain('fill: rgb(217 43 87 / 0.5)');
-    expect(rule).toContain('--zen-icon-stroke: rgb(217 43 87 / 0.5)');
-  });
-
-  it('fill-none は --zen-icon-stroke: none になること（fill 系と同じ不可視挙動）', () => {
-    const rule = ruleOf(css, '.fill-none');
-    expect(rule).toContain('fill: none');
-    expect(rule).toContain('--zen-icon-stroke: none');
-  });
-
-  it('.zen-stroke-icon ルールが出力され、色の指定が無いときは黒になること（safelist 経由）', () => {
-    const rule = ruleOf(css, '.zen-stroke-icon');
-    expect(rule).toContain('stroke: var(--zen-icon-stroke, black)');
-  });
-
-  it('.zen-stroke-icon の図形ごとのルールが fill: none !important と stroke 変数参照を持つこと', () => {
-    const selector = [
-      '.zen-stroke-icon path',
-      '.zen-stroke-icon circle',
-      '.zen-stroke-icon rect',
-      '.zen-stroke-icon line',
-      '.zen-stroke-icon polyline',
-      '.zen-stroke-icon polygon',
-      '.zen-stroke-icon ellipse',
-    ].join(', ');
-    const rule = ruleOf(css, selector);
-    expect(rule).toContain('fill: none !important');
-    expect(rule).toContain('stroke: var(--zen-icon-stroke, black)');
-  });
-
-  it('stroke 系アイコンのルールに currentColor へのフォールバックが残っていないこと', () => {
-    const strokeIconRules = css.match(/[^{}]*\.zen-stroke-icon[^{}]*\{[^}]*\}/g) ?? [];
-    expect(strokeIconRules.length).toBeGreaterThan(0);
-    for (const rule of strokeIconRules) {
-      expect(rule).not.toContain('currentColor');
+  it('opacity modifier 付き fill-*/N では、core の fill の値がすべて --zen-icon-stroke にも出ること', () => {
+    const fills = valuesOf('fill-red-red50/50', 'fill');
+    const strokes = valuesOf('fill-red-red50/50', '--zen-icon-stroke');
+    expect(fills.length).toBeGreaterThan(0);
+    for (const value of fills) {
+      expect(strokes).toContain(value);
     }
   });
 
-  it('サイズ別 stroke-width 上書きが出力されること（safelist 経由）', () => {
+  it('opacity modifier の行が色の行より後ろにあり、透明度付きの値で上書きされること', () => {
+    const bridgeRule = rulesFor('fill-red-red50/50').find((rule) =>
+      rule.some((node) => node.type === 'decl' && node.prop === '--zen-icon-stroke'),
+    );
+    const topLevelStrokes = (bridgeRule?.nodes ?? []).flatMap((node) =>
+      node.type === 'decl' && node.prop === '--zen-icon-stroke' ? [node.value] : [],
+    );
+    expect(topLevelStrokes.at(-1)).toMatch(/^color-mix\(/);
+  });
+
+  it('追加の規則（--zen-icon-stroke）が core の fill の規則より後ろに並ぶこと', () => {
+    for (const className of ['fill-icon01', 'fill-[#12ab34]', 'fill-[var(--brand)]', 'fill-current', 'fill-none']) {
+      const rules = rulesFor(className);
+      const coreIndex = rules.findIndex((rule) => rule.some((node) => node.type === 'decl' && node.prop === 'fill'));
+      const bridgeIndex = rules.findIndex((rule) =>
+        rule.some((node) => node.type === 'decl' && node.prop === '--zen-icon-stroke'),
+      );
+      expect(coreIndex, `${className} の core の規則が見つからない`).toBeGreaterThanOrEqual(0);
+      expect(bridgeIndex, `${className} の追加の規則が core より前にある`).toBeGreaterThan(coreIndex);
+    }
+  });
+
+  it('.zen-stroke-icon ルールが出力され、色の指定が無いときは黒になること', () => {
+    const [rule] = rulesFor('zen-stroke-icon');
+    expect(rule).toBeDefined();
+    const ownStroke = rule?.nodes.find((node) => node.type === 'decl' && node.prop === 'stroke');
+    expect(ownStroke?.type === 'decl' ? ownStroke.value : '').toBe('var(--zen-icon-stroke, black)');
+  });
+
+  it('.zen-stroke-icon の図形ごとのルールが fill: none !important と stroke 変数参照を持つこと', () => {
+    const [rule] = rulesFor('zen-stroke-icon');
+    const shapeRule = rule?.nodes.find((node): node is Rule => node.type === 'rule');
+    expect(shapeRule?.selector).toBe('& path, & circle, & rect, & line, & polyline, & polygon, & ellipse');
+
+    const fill = shapeRule?.nodes.find((node) => node.type === 'decl' && node.prop === 'fill');
+    expect(fill?.type === 'decl' && fill.value).toBe('none');
+    expect(fill?.type === 'decl' && fill.important).toBe(true);
+
+    const stroke = shapeRule?.nodes.find((node) => node.type === 'decl' && node.prop === 'stroke');
+    expect(stroke?.type === 'decl' && stroke.value).toBe('var(--zen-icon-stroke, black)');
+  });
+
+  it('stroke 系アイコンのルールに currentColor へのフォールバックが残っていないこと', () => {
+    const rules = rulesFor('zen-stroke-icon');
+    expect(rules.length).toBeGreaterThan(0);
+    for (const rule of rules) {
+      expect(rule.toString()).not.toContain('currentColor');
+    }
+  });
+
+  it('サイズ別 stroke-width 上書きが出力されること（component-ui の dist の scan 経由）', () => {
     for (const width of ['2.5', '2.35', '2', '1.65', '1.4']) {
-      const selector = `.\\[\\&_svg\\]\\:\\[stroke-width\\:${width.replace('.', '\\.')}\\] svg`;
-      const rule = ruleOf(css, selector);
-      expect(rule, `stroke-width:${width} の上書きルールが見つからない`).toContain(`stroke-width: ${width}`);
+      expect(valuesOf(`[&_svg]:[stroke-width:${width}]`, 'stroke-width'), `stroke-width:${width}`).toContain(width);
     }
   });
 });
