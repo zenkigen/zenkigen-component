@@ -5,8 +5,12 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { NotificationInline } from './notification-inline';
 
-// wrapper 直下にはアイコンとメッセージのグループ div があるため、p 要素の 2 つ上が wrapper となる
-const getWrapper = (text: string) => screen.getByText(text).parentElement?.parentElement as HTMLElement;
+// p 要素はテキスト列 div の中にあり、その外側がアイコンとメッセージのグループ div、さらに外側が wrapper となる
+const getTextColumn = (text: string) => screen.getByText(text).parentElement as HTMLElement;
+const getGroup = (text: string) => getTextColumn(text).parentElement as HTMLElement;
+const getWrapper = (text: string) => getGroup(text).parentElement as HTMLElement;
+// アイコンコンテナはテキスト列の前の兄弟要素
+const getIconContainer = (text: string) => getTextColumn(text).previousElementSibling as HTMLElement;
 
 describe('NotificationInline', () => {
   describe('基本機能', () => {
@@ -102,12 +106,25 @@ describe('NotificationInline', () => {
       render(<NotificationInline size="small">メッセージ</NotificationInline>);
       expect(screen.getByText('メッセージ').className).not.toContain('pt-[1px]');
     });
+
+    it.each([['small'], ['medium']] as const)('size="%s" で見出しにtypography-body13boldが適用されること', (size) => {
+      render(<NotificationInline size={size}>メッセージ</NotificationInline>);
+      expect(screen.getByText('メッセージ').className).toContain('typography-body13bold');
+    });
+
+    it.each([['small'], ['medium']] as const)(
+      'size="%s" でwrapperにtypography-body13regularが適用されないこと',
+      (size) => {
+        render(<NotificationInline size={size}>メッセージ</NotificationInline>);
+        expect(getWrapper('メッセージ').className).not.toContain('typography-body13regular');
+      },
+    );
   });
 
   describe('レイアウト', () => {
     it('アイコンとメッセージのグループが上揃え(items-start)であること', () => {
       render(<NotificationInline state="attention">メッセージ</NotificationInline>);
-      expect((screen.getByText('メッセージ').parentElement as HTMLElement).className).toContain('items-start');
+      expect(getGroup('メッセージ').className).toContain('items-start');
     });
 
     it('smallサイズのアイコンコンテナに1行分の高さ(h-5)と縮み防止(shrink-0)が適用されること', () => {
@@ -116,16 +133,34 @@ describe('NotificationInline', () => {
           メッセージ
         </NotificationInline>,
       );
-      const iconContainer = screen.getByText('メッセージ').previousElementSibling as HTMLElement;
+      const iconContainer = getIconContainer('メッセージ');
       expect(iconContainer.className).toContain('h-5');
       expect(iconContainer.className).toContain('shrink-0');
     });
 
     it('mediumサイズのアイコンコンテナにshrink-0が適用され、h-5は適用されないこと', () => {
       render(<NotificationInline state="attention">メッセージ</NotificationInline>);
-      const iconContainer = screen.getByText('メッセージ').previousElementSibling as HTMLElement;
+      const iconContainer = getIconContainer('メッセージ');
       expect(iconContainer.className).toContain('shrink-0');
       expect(iconContainer.className).not.toContain('h-5');
+    });
+
+    it('見出しがテキスト列(flex-col)の中に描画されること', () => {
+      render(<NotificationInline state="attention">メッセージ</NotificationInline>);
+      expect(getTextColumn('メッセージ').className).toContain('flex-col');
+    });
+  });
+
+  describe('折り返し', () => {
+    it('長い英数字を折り返せるよう見出しにbreak-wordsが適用されること', () => {
+      render(<NotificationInline>メッセージ</NotificationInline>);
+      expect(screen.getByText('メッセージ').className).toContain('break-words');
+    });
+
+    it('グループとテキスト列にmin-w-0が適用されること', () => {
+      render(<NotificationInline state="attention">メッセージ</NotificationInline>);
+      expect(getGroup('メッセージ').className).toContain('min-w-0');
+      expect(getTextColumn('メッセージ').className).toContain('min-w-0');
     });
   });
 

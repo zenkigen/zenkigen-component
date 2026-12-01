@@ -11,7 +11,7 @@ type Props = {
   size?: 'small' | 'medium';
   /** 枠線の有無を切り替える。outline は state に応じた 1px の枠線を表示する。 */
   variant?: 'default' | 'outline';
-  /** 通知に表示するメッセージ本体。 */
+  /** 通知の見出し。常に太字で表示する。 */
   children?: ReactNode;
 } & (
   | {
@@ -29,7 +29,7 @@ type Props = {
 export function NotificationInline({ state = 'default', size = 'medium', variant = 'default', ...props }: Props) {
   const isOutline = variant === 'outline';
   // 枠線の有無で外形寸法が変わらないよう、常時 1px の border を張り padding を 1px 分差し引く
-  const wrapperClasses = clsx('typography-body13regular flex items-center gap-1 rounded border text-text01', {
+  const wrapperClasses = clsx('flex items-center gap-1 rounded border text-text01', {
     'bg-uiBackgroundError': state === 'attention',
     'bg-uiBackgroundWarning': state === 'warning',
     'bg-uiBackgroundBlue': state === 'information',
@@ -60,7 +60,8 @@ export function NotificationInline({ state = 'default', size = 'medium', variant
   // 文字の実描画位置は行ボックスの中央より約 0.8px 上に来るため、どのサイズでも 1px 分をその補正に充てる。
   // medium はさらにアイコン(24px)が 1 行分の高さ(約 20px)より大きい分の 2px を足して 3px 下げる。
   // アイコンの無い default では揃える相手が無く、下げるとテキストの中央位置が他 state よりずれるため付けない
-  const textClasses = clsx('flex-1', {
+  // 切れ目の無い長い英数字（URL など）が枠の外へはみ出さないよう、break-words で折り返す
+  const textClasses = clsx('typography-body13bold break-words', {
     'pt-[3px]': size === 'medium' && state !== 'default',
     'pt-[1px]': size === 'small' && state !== 'default',
   });
@@ -79,14 +80,19 @@ export function NotificationInline({ state = 'default', size = 'medium', variant
 
   return (
     <div className={wrapperClasses}>
-      {/* アイコンとメッセージは上揃えのグループにまとめ、複数行時もアイコンが 1 行目に揃うようにする */}
-      <div className="flex flex-1 items-start gap-1">
+      {/* アイコンとメッセージは上揃えのグループにまとめ、複数行時もアイコンが 1 行目に揃うようにする。
+          break-words は flex の子の最小幅を縮めないため、グループとテキスト列にも min-w-0 を付ける */}
+      <div className="flex min-w-0 flex-1 items-start gap-1">
         {state !== 'default' && (
           <div className={iconClasses}>
             <Icon name={iconName[state]} size={iconSize[size]} />
           </div>
         )}
-        <p className={textClasses}>{props.children}</p>
+        {/* 見出しの下に補足の説明文を縦に並べるためのテキスト列。
+            表示内容によって見出しの親要素が変わると見出しが作り直されるため、列は常に描画する */}
+        <div className="flex min-w-0 flex-1 flex-col gap-2">
+          <p className={textClasses}>{props.children}</p>
+        </div>
       </div>
       {props.showClose === true && (
         <div className="ml-2 flex shrink-0 items-center">
