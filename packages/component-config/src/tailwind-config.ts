@@ -279,12 +279,18 @@ export const tailwindConfig = {
       );
       addUtilities({
         '.zen-stroke-icon': {
-          stroke: 'var(--zen-icon-stroke, currentColor)',
-          // accent path は自身のスコープで変数を解決させる（fill-* が path 上に置くローカル値を拾う）。
-          // fill: none は accentColor の fill-* クラスによる塗り事故を specificity (0,2,0) で防ぐ
-          '& .zen-stroke-accent': {
-            fill: 'none',
-            stroke: 'var(--zen-icon-stroke, currentColor)',
+          // 色の指定（color / className / 親の fill-*）が無いときは黒。fill 系アイコンの既定（SVG の fill の初期値）と揃え、
+          // stroke 系に差し替えたアイコンだけが文字色（currentColor）になる不揃いを避ける
+          stroke: 'var(--zen-icon-stroke, black)',
+          // 図形ごとに宣言する:
+          // - fill: none !important … 利用側が svg / path に直接 fill-* を当てても塗られないようにする
+          //   （lucide の root の fill="none" は presentation attribute のため、どの CSS 宣言にも負ける）
+          // - stroke を図形のスコープで解決する … path 自身に置かれた fill-*（accentColor の fill-* を含む）が出す
+          //   --zen-icon-stroke をその path の線に使う。svg や親に置かれた値は継承で届く
+          // lucide 由来の図形は線のみ（塗りを使う図形は無い）ため、fill を一律に消しても形は崩れない
+          '& path, & circle, & rect, & line, & polyline, & polygon, & ellipse': {
+            fill: 'none !important',
+            stroke: 'var(--zen-icon-stroke, black)',
           },
         },
       });
