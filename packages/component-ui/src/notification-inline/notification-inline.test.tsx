@@ -209,6 +209,189 @@ describe('NotificationInline', () => {
     });
   });
 
+  describe('description', () => {
+    it('文字列を渡すとp要素で表示され、typography-body12regularとbreak-wordsが適用されること', () => {
+      render(<NotificationInline description="補足の説明文">見出し</NotificationInline>);
+      const description = screen.getByText('補足の説明文');
+      expect(description.tagName).toBe('P');
+      expect(description.className).toContain('typography-body12regular');
+      expect(description.className).toContain('break-words');
+    });
+
+    // undefined は no-undefined ルールにより、prop を渡さない形で確かめる
+    it.each([
+      ['未指定（undefined）', {}],
+      ['null', { description: null }],
+      ['空文字', { description: '' }],
+      ['false', { description: false }],
+      ['true', { description: true }],
+      ['空配列', { description: [] }],
+      ['falseだけの配列', { description: [false, false] }],
+      ['空文字だけの配列', { description: [''] }],
+    ])('description が %s のときは説明文を描画せず、p要素が見出しの1つだけであること', (_, descriptionProps) => {
+      const { container } = render(<NotificationInline {...descriptionProps}>見出し</NotificationInline>);
+      expect(container.querySelectorAll('p')).toHaveLength(1);
+    });
+
+    it('description に 0 を渡すと説明文として表示されること', () => {
+      render(<NotificationInline description={0}>見出し</NotificationInline>);
+      expect(screen.getByText('0').tagName).toBe('P');
+    });
+
+    // 空のフラグメントは要素 1 つとして数えるため、空の説明文の行が出る（制限として受け入れている）
+    it('description に空のフラグメントを渡すと説明文のp要素が描画されること', () => {
+      const { container } = render(<NotificationInline description={<></>}>見出し</NotificationInline>);
+      expect(container.querySelectorAll('p')).toHaveLength(2);
+    });
+
+    it('見出しと説明文が同じテキスト列の中に、見出し→説明文の順で並ぶこと', () => {
+      render(<NotificationInline description="補足の説明文">見出し</NotificationInline>);
+      const column = getTextColumn('見出し');
+      expect(column.className).toContain('flex-col');
+      expect(column.className).toContain('gap-2');
+      expect(column.children).toHaveLength(2);
+      expect(column.children[0]).toBe(screen.getByText('見出し'));
+      expect(column.children[1]).toBe(screen.getByText('補足の説明文'));
+    });
+
+    it('インライン要素を含むReactNodeを渡せること', () => {
+      render(
+        <NotificationInline
+          description={
+            <>
+              詳しくは<a href="#help">ヘルプ</a>を確認してください。
+              <br />
+              設定は後から変更できます。
+            </>
+          }
+        >
+          見出し
+        </NotificationInline>,
+      );
+      const link = screen.getByRole('link', { name: 'ヘルプ' });
+      expect(link.closest('p')?.className).toContain('typography-body12regular');
+    });
+
+    it('descriptionを出し入れしても見出しのDOMノードが作り直されないこと', () => {
+      const { rerender } = render(<NotificationInline>見出し</NotificationInline>);
+      const heading = screen.getByText('見出し');
+
+      rerender(<NotificationInline description="補足の説明文">見出し</NotificationInline>);
+      expect(screen.getByText('見出し')).toBe(heading);
+
+      rerender(<NotificationInline>見出し</NotificationInline>);
+      expect(screen.getByText('見出し')).toBe(heading);
+      expect(screen.queryByText('補足の説明文')).toBeNull();
+    });
+
+    it.each([['small'], ['medium']] as const)(
+      'size="%s" でdescriptionありでも見出しにtypography-body13boldが適用されること',
+      (size) => {
+        render(
+          <NotificationInline size={size} description="補足の説明文">
+            見出し
+          </NotificationInline>,
+        );
+        expect(screen.getByText('見出し').className).toContain('typography-body13bold');
+      },
+    );
+  });
+
+  describe('descriptionありの縦位置', () => {
+    it('medium＋アイコンありでは見出しにpt-[3px]が適用され、グループにpy-[2px]が適用されないこと', () => {
+      render(
+        <NotificationInline state="attention" description="補足の説明文">
+          見出し
+        </NotificationInline>,
+      );
+      expect(screen.getByText('見出し').className).toContain('pt-[3px]');
+      expect(getGroup('見出し').className).not.toContain('py-[2px]');
+    });
+
+    it('small＋アイコンありでは見出しにpt-[1px]、グループにpy-[2px]が適用されること', () => {
+      render(
+        <NotificationInline size="small" state="attention" description="補足の説明文">
+          見出し
+        </NotificationInline>,
+      );
+      expect(screen.getByText('見出し').className).toContain('pt-[1px]');
+      expect(getGroup('見出し').className).toContain('py-[2px]');
+    });
+
+    it('mediumのdefaultでもdescriptionありでは高さを揃えるため見出しにpt-[3px]が適用されること', () => {
+      render(<NotificationInline description="補足の説明文">見出し</NotificationInline>);
+      expect(screen.getByText('見出し').className).toContain('pt-[3px]');
+      expect(getGroup('見出し').className).not.toContain('py-[2px]');
+    });
+
+    it('smallのdefaultでもdescriptionありでは見出しにpt-[1px]、グループにpy-[2px]が適用されること', () => {
+      render(
+        <NotificationInline size="small" description="補足の説明文">
+          見出し
+        </NotificationInline>,
+      );
+      expect(screen.getByText('見出し').className).toContain('pt-[1px]');
+      expect(getGroup('見出し').className).toContain('py-[2px]');
+    });
+
+    it.each([['attention'], ['default']] as const)(
+      'descriptionなしのsmall（state="%s"）ではグループにpy-[2px]が適用されないこと',
+      (state) => {
+        render(
+          <NotificationInline size="small" state={state}>
+            見出し
+          </NotificationInline>,
+        );
+        expect(getGroup('見出し').className).not.toContain('py-[2px]');
+      },
+    );
+
+    it.each([['small'], ['medium']] as const)('size="%s" で説明文には下げ幅が適用されないこと', (size) => {
+      render(
+        <NotificationInline size={size} state="attention" description="補足の説明文">
+          見出し
+        </NotificationInline>,
+      );
+      const description = screen.getByText('補足の説明文');
+      expect(description.className).not.toContain('pt-[3px]');
+      expect(description.className).not.toContain('pt-[1px]');
+    });
+  });
+
+  describe('descriptionとの組み合わせ', () => {
+    it('descriptionありでもstateのアイコンが表示されること', () => {
+      const { container } = render(
+        <NotificationInline state="success" description="補足の説明文">
+          見出し
+        </NotificationInline>,
+      );
+      expect(container.querySelector('svg')).not.toBeNull();
+    });
+
+    it('descriptionありでも閉じるボタンが表示され、クリックでonClickCloseが呼ばれること', async () => {
+      const user = userEvent.setup();
+      const handleClickClose = vi.fn();
+      render(
+        <NotificationInline showClose onClickClose={handleClickClose} description="補足の説明文">
+          見出し
+        </NotificationInline>,
+      );
+      await user.click(screen.getByRole('button'));
+      expect(handleClickClose).toHaveBeenCalledTimes(1);
+    });
+
+    it('variant="outline"とdescriptionを併用しても枠線のクラスが同じであること', () => {
+      render(
+        <NotificationInline state="warning" variant="outline" description="補足の説明文">
+          見出し
+        </NotificationInline>,
+      );
+      const wrapper = getWrapper('見出し');
+      expect(wrapper.className).toContain('border-supportWarning');
+      expect(wrapper.className).not.toContain('border-transparent');
+    });
+  });
+
   describe('閉じるボタン', () => {
     it('showClose未指定でボタンが表示されないこと', () => {
       render(<NotificationInline>メッセージ</NotificationInline>);
