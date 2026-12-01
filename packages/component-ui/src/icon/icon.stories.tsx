@@ -208,3 +208,89 @@ export function SingleIconNoColor() {
     </div>
   );
 }
+
+/**
+ * 着色経路の結合検証用 fixture。
+ * fill-* の CSS 変数ブリッジが stroke 系（lucide 由来）アイコンにも効くことを、
+ * 利用側で実在する着色経路すべてで確認する（④ は実際に hover して確認する）。
+ * ⑤〜⑦ は fill 系（harutaka）と stroke 系が同じ色になること（後方互換）を確認する。
+ */
+export function ColorPaths() {
+  const names = ['close', 'search', 'harutaka', 'volume-off'] as const;
+
+  return (
+    <div className="flex flex-col gap-6 p-4">
+      <div>
+        <div className="typography-body14bold">① color prop（interactive01）:</div>
+        <div className="flex items-center gap-2">
+          {names.map((name) => (
+            <Icon key={name} name={name} size="large" color="interactive01" />
+          ))}
+        </div>
+      </div>
+      <div>
+        <div className="typography-body14bold">② className に fill-* 直渡し（supportError）:</div>
+        <div className="flex items-center gap-2">
+          {names.map((name) => (
+            <Icon key={name} name={name} size="large" className="fill-supportError" />
+          ))}
+        </div>
+      </div>
+      <div>
+        <div className="typography-body14bold">③ 親ラッパー要素へ fill-* 付与（supportSuccess）:</div>
+        <div className="flex items-center gap-2 fill-supportSuccess">
+          {names.map((name) => (
+            <Icon key={name} name={name} size="large" />
+          ))}
+        </div>
+      </div>
+      <div>
+        <div className="typography-body14bold">④ group-hover:fill-*（hover で supportError に変化）:</div>
+        <div className="group flex items-center gap-2 fill-icon01">
+          {names.map((name) => (
+            <Icon key={name} name={name} size="large" className="group-hover:fill-supportError" />
+          ))}
+        </div>
+      </div>
+      <div>
+        <div className="typography-body14bold">
+          ⑤ color 未指定・親に文字色（text-supportError）だけ（文字色には追随せず黒）:
+        </div>
+        <div className="flex items-center gap-2 text-supportError">
+          {names.map((name) => (
+            <Icon key={name} name={name} size="large" />
+          ))}
+        </div>
+      </div>
+      <div>
+        <div className="typography-body14bold">
+          ⑥ 外から svg に fill-* を当てる（[&_svg]:fill-supportError。stroke 系は塗られず線の色になる）:
+        </div>
+        <div className="flex items-center gap-2 [&_svg]:fill-supportError">
+          {names.map((name) => (
+            <Icon key={name} name={name} size="large" />
+          ))}
+        </div>
+      </div>
+      <div>
+        <div className="typography-body14bold">
+          ⑦ className=&quot;fill-current&quot;（親の文字色 supportError に揃う）:
+        </div>
+        <div className="flex items-center gap-2 text-supportError">
+          {names.map((name) => (
+            <Icon key={name} name={name} size="large" className="fill-current" />
+          ))}
+        </div>
+      </div>
+      <div>
+        <div className="typography-body14bold">参考: accentColor 併用（color=icon01 / accentColor=supportError）:</div>
+        <div className="flex items-center gap-2">
+          <Icon name="signal-low" size="large" color="icon01" accentColor="supportError" />
+          <Icon name="signal-off" size="large" color="icon01" accentColor="supportError" />
+          <Icon name="volume-off" size="large" color="icon01" accentColor="supportError" />
+          <Icon name="mic" size="large" color="icon01" accentColor="supportError" />
+        </div>
+      </div>
+    </div>
+  );
+}

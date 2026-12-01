@@ -113,6 +113,20 @@ const MyComponent = () => {
 - サイズ: `w-10 h-10` (40px × 40px)
 - 用途: 特に目立たせたいアイコンやヒーロー要素での表示
 
+#### サイズ別 stroke-width 補正（stroke 系アイコン）
+
+lucide 由来の stroke（線画）系アイコンは viewBox 24 基準で一様スケールされるため、Icon がサイズごとに stroke-width を上書きして実効線幅を補正します（fill 系アイコンには影響しません）。
+
+| size    | 表示サイズ | stroke-width | 実効線幅  |
+| ------- | ---------- | ------------ | --------- |
+| x-small | 12px       | 2.5          | 約 1.25px |
+| small   | 16px       | 2.35         | 約 1.57px |
+| medium  | 24px       | 2（既定）    | 2px       |
+| large   | 32px       | 1.65         | 2.2px     |
+| x-large | 40px       | 1.4          | 約 2.33px |
+
+**利用ガイド**: x-small（12px）ではディテールの多いアイコンは線が潰れやすいため、シンプルな形状のアイコンを選んでください。
+
 ### カラーバリエーション
 
 #### icon01
@@ -140,7 +154,7 @@ const MyComponent = () => {
 - 用途: アイコン内の特定要素に異なる色を適用（SVG内の`.accentColor`クラスを持つ要素が対象）
 - 適用方法: `fill-${accentColor}`クラスとして動的に生成
 - 利用可能な値: `ColorToken`型（デザイントークン、ベースカラー、Tailwind標準色）
-- 対応アイコン: `calendar-attention`, `calendar-check`, `calendar-minus`, `calendar-today`, `mic`, `volume-off`
+- 対応アイコン（9 件）: `ai-agent`, `calendar-attention`, `calendar-check`, `calendar-minus`, `calendar-today`, `mic`, `signal-low`, `signal-off`（以上 fill 系）, `volume-off`（stroke 系）
 - 例:
   - `accentColor="interactive01"` → インタラクティブなアクセント（`calendar-today` など）
   - `accentColor="supportError"` → エラー状態のアクセント（`calendar-attention`, `volume-off` など）
@@ -154,7 +168,8 @@ const MyComponent = () => {
 
 - 基本スタイル: `inline-block shrink-0`
 - カラー: `color`プロパティに応じた色が適用
-- カラー未指定時: SVGのデフォルトfill（黒）が適用される。親要素に`fill-*`クラスがある場合はその色を継承する
+- カラー未指定時: SVGのデフォルトfill（黒）が適用される。親要素に`fill-*`クラスがある場合はその色を継承する。stroke 系・fill 系のどちらのアイコンも同じ（stroke 系は線が黒になる）
+- 文字色（`text-*`）には追随しない。文字色に合わせたい場合は `className="fill-current"` を指定する（stroke 系・fill 系のどちらも文字色になる）
 
 #### 無効状態（`isDisabled: true`）
 
@@ -422,9 +437,14 @@ const MicIcon = ({ isActive }: { isActive: boolean }) => (
 - アクセントカラーは、無効状態でない場合にのみ、アイコンコンポーネントに`accentClassName`として渡される
 - SVG内の`.accentColor`クラスを持つ要素に対してのみアクセントカラーが適用される
 
-### アイコンの提供元
+### アイコンの提供元（ハイブリッド構成）
 
-すべてのアイコンは`@zenkigen-inc/component-icons`パッケージから提供されます。利用可能なアイコン名は以下で確認できます：
+すべてのアイコンは`@zenkigen-inc/component-icons`パッケージから提供されます。内部は 2 系統のハイブリッド構成です：
+
+- **stroke（線画）系**: [lucide](https://lucide.dev) 由来のアイコン（ISC License。パッケージ同梱の `LICENSE-lucide` 参照）。root に `zen-stroke-icon` クラスを持ち、線（stroke）で描画されます。線の色は fill 系と同じく `fill-*` で決まり、指定が無ければ黒です（文字色には追随しません）。図形は塗られません（`fill: none !important`）
+- **fill（塗り）系**: 自前 SVG のアイコン（ブランド・ドメイン固有アイコンなど）。従来どおり CSS の fill 継承で着色されます
+
+どちらの系統も `fill-*` ユーティリティで着色できます。`@zenkigen-inc/component-config` が `fill-*` を「`fill` + `--zen-icon-stroke` CSS 変数」の併出力として定義しており、stroke 系はこの変数を `stroke` として参照するためです（`color` prop / `className` 直渡し / 親要素への付与 / variant のいずれの経路でも同じ色が届きます）。利用可能なアイコン名は以下で確認できます：
 
 ```typescript
 import { iconElements } from '@zenkigen-inc/component-icons';
@@ -446,14 +466,16 @@ console.log(availableIcons);
 
 1. **アイコン名の型安全性**: `name`プロパティは`IconName`型で型付けされており、存在しないアイコン名を指定するとTypeScriptエラーになります
 2. **色の優先順位**: `isDisabled`が`true`の場合、`color`プロパティは無視され、常に`fill-disabled01`が適用されます
-3. **カラー未指定時**: `color`プロパティを指定しない場合、SVGのデフォルトfill（黒）が適用されます。ただし、親要素に`fill-*`クラスが設定されている場合はその色を継承します
+3. **カラー未指定時**: `color`プロパティを指定しない場合、SVGのデフォルトfill（黒）が適用されます。ただし、親要素に`fill-*`クラスが設定されている場合はその色を継承します。stroke 系のアイコンも同じで、文字色（`text-*`）には追随しません。文字色に合わせたい場合は `className="fill-current"` を指定してください
 4. **サイズのカスタマイズ**: `className`で`w-*`や`h-*`クラスを指定した場合、`size`プロパティによるサイズ指定は上書きされます
 5. **fillプロパティ**: Tailwindの`fill-*`クラスを`className`で指定することで、`color`プロパティとは独立した色指定が可能です
 6. **アイコンの追加**: 新しいアイコンを追加する場合は、`@zenkigen-inc/component-icons`パッケージにSVGファイルを追加し、コード生成を実行する必要があります
-7. **accentColorの適用範囲**: `accentColor`プロパティは、SVG内で`.accentColor`クラスを持つ要素にのみ適用されます。現在対応しているアイコンは `calendar-attention`, `calendar-check`, `calendar-minus`, `calendar-today`, `mic`, `volume-off` です。その他のアイコンでは効果がありません
+7. **accentColorの適用範囲**: `accentColor`プロパティは、SVG内でアクセント指定（`class="accent"`）を持つ要素にのみ適用されます。現在対応しているアイコンは `ai-agent`, `calendar-attention`, `calendar-check`, `calendar-minus`, `calendar-today`, `mic`, `signal-low`, `signal-off`, `volume-off` の 9 件です。その他のアイコンでは効果がありません
 8. **accentColorと無効状態**: `isDisabled={true}`の場合、`accentColor`プロパティは無視され、アクセントカラーは適用されません
 9. **accentColorの型安全性**: `accentColor`は`ColorToken`型で型付けされており、デザインシステムで定義された色トークンのみ指定可能です
 10. **動的クラス名生成**: `accentColor`は`fill-${accentColor}`の形式でクラス名が生成されるため、Tailwindのセーフリスト設定が必要な場合があります
+11. **独自の状態で色を変える場合**: ホバー時など、props で表せない状態でアイコンの色を変えるときは、親要素に `fill-*`（`hover:fill-*` なども可）を付けてください。`[&_svg]:fill-*` のように `Icon` の中の `svg` / `path` に外から当てる書き方も同じ色になりますが、`Icon` の内部構造に依存するため推奨しません
+12. **stroke 系アイコンの着色の制限**: stroke 系アイコンの色は `fill-*` ユーティリティが出す CSS 変数（`--zen-icon-stroke`）で届けています。Tailwind の `fill-*` を使わずに、生の CSS（`fill: red` など）、`style={{ fill }}`、任意プロパティ（`[fill:red]`）で親に色を付けた場合、fill 系アイコンにはその色が付きますが、stroke 系アイコンは黒になります。色は `fill-*` ユーティリティで指定してください
 
 ## スタイルのカスタマイズ
 
@@ -501,7 +523,8 @@ console.log(availableIcons);
 
 ## 更新履歴
 
-| 日付       | 内容                                        | 担当者 |
-| ---------- | ------------------------------------------- | ------ |
-| 2025-10-13 | `accentColor`プロパティ追加に伴う仕様書更新 | -      |
-| 2025-10-14 | 新規作成                                    | -      |
+| 日付       | 内容                                                                               | 担当者 |
+| ---------- | ---------------------------------------------------------------------------------- | ------ |
+| 2026-08-12 | lucide 置き換え（90 アイコンを stroke 系に差し替え・ハイブリッド構成化）に伴う更新 | -      |
+| 2025-10-13 | `accentColor`プロパティ追加に伴う仕様書更新                                        | -      |
+| 2025-10-14 | 新規作成                                                                           | -      |
