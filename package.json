@@ -72,7 +72,7 @@
     "rimraf": "catalog:",
     "storybook": "10.6.7",
     "tailwindcss": "catalog:",
-    "terser": "5.51.2",
+    "terser": "5.51.3",
     "tsup": "catalog:",
     "typescript": "catalog:",
     "vite": "7.3.8",
