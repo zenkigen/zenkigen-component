@@ -1,0 +1,21 @@
+import { Canvas, Meta } from '@storybook/addon-docs/blocks';
+import * as ShadowStories from './shadow.stories';
+
+<Meta of={ShadowStories} />
+
+# Shadow Tokens
+
+Shadow Token は、要素を背景から浮かせて見せるための影の定義です。3 種類あり、Tailwind の `shadow-*` クラスで使います。
+影の強さは `layoutShadow` → `floatingShadow` → `modalShadow` の順に強くなります。
+
+### Code Example
+
+```html
+<div className="rounded bg-uiBackground01 shadow-floatingShadow">
+  こんにちは。この要素には、floatingShadow の影が付きます。
+</div>
+```
+
+## 一覧
+
+<Canvas of={ShadowStories.Shadows} sourceState="none" />
