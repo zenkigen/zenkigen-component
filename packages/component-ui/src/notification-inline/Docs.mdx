@@ -36,6 +36,9 @@ export const InlineAlert = () => {
       <NotificationInline state="attention" variant="outline">
         入力内容に不足があります。詳細を確認してください。
       </NotificationInline>
+      <NotificationInline state="attention" description="必須項目を入力してから、もう一度保存してください。">
+        入力内容に不足があります
+      </NotificationInline>
     </div>
   );
 };
@@ -73,7 +76,7 @@ export const InlineAlert = () => {
 
 ### 長すぎるメッセージを設定しない
 
-一文〜二文で簡潔にライティングします。
+見出し（`children`）は太字で表示されるため、短く一文で簡潔にライティングします。理由や対処方法などの補足は `description` に書き、見出しの下に表示します。
 ![推奨しないこと その1](/storybook/images/notification-inline_03.jpg)
 
 ### ユーザーを非難しない
