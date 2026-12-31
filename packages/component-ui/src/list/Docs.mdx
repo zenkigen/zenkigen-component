@@ -71,30 +71,6 @@ import spec from '../../../../docs/component/list-specification.md?raw';
 
 `<ul>` をベースに、ARIA role、border 有無、size、最大高さを統一的に扱うコンポーネントです。`List.OptionItem` は **`role="option"` 用途に特化**（`<li>` ベース、`<button>` を持たない）しています。Combobox の `aria-activedescendant` 方式と整合させるため、Item は **`onMouseDown` で preventDefault** を行い input フォーカスを失わないように設計されています。
 
-## 設計の原則 （Do）
-
-### `role` を明示してコンポーネントの意図を表現する
-
-Combobox の候補なら `role="listbox"`、Dropdown のメニュー（Phase 4 で追加予定）なら `role="menu"` を指定します。
-
-### 各 `List.OptionItem` には一意な `id` を必ず渡す
-
-`aria-activedescendant` のターゲット参照に使います。Combobox 側で id 採番し、Combobox.Item の Context bridge から渡す想定です。
-
-### `maxHeight` で長いリストはスクロール可能にする
-
-候補が多い場合は `maxHeight` を指定して、リスト内スクロールに切り替えます。
-
-## 推奨しないこと（Don't）
-
-### Item の中に `<button>` を入れない
-
-`List.OptionItem` 自体が li でクリック可能になっており、内部に button を入れると DOM フォーカスが button に移って `aria-activedescendant` 方式が破綻します。
-
-### List.OptionItem を `<List>` の外で使わない
-
-Context 経由で size を解決しているため、List 外で使うとエラーが投げられます。Dropdown のような role="menu" 用途には Phase 4 で追加予定の `List.MenuItem` を使ってください。
-
 ## 関連コンポーネント
 
 - **Combobox** — List + List.OptionItem を内部で使用しています

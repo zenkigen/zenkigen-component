@@ -29,7 +29,7 @@ const preview: Preview = {
     },
     options: {
       storySort: {
-        order: ['Introduction', 'Tokens', 'Components', 'Layout'],
+        order: ['Tokens', 'Components', 'Layout'],
       },
     },
   },
