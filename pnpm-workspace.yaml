@@ -28,7 +28,7 @@ catalogMode: strict
 cleanupUnusedCatalogs: true
 
 catalog:
-  rimraf: 6.1.4
+  rimraf: 6.1.7
   tailwindcss: 3.4.19
   tsup: 8.5.1
   typescript: 5.9.3

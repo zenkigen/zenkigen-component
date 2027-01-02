@@ -25,7 +25,7 @@
   },
   "devDependencies": {
     "rimraf": "catalog:",
-    "style-dictionary": "5.8.0",
+    "style-dictionary": "5.8.1",
     "tailwindcss": "catalog:",
     "token-transformer": "0.0.33",
     "tsup": "catalog:",
